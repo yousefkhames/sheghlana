@@ -16,10 +16,11 @@ async function launch(opts) {
   opts = opts || {};
   const port = 9300 + Math.floor(Math.random() * 500);
   const dir = fs.mkdtempSync('/tmp/chr-');
-  const proc = spawn('google-chrome', ['--headless=new', '--no-sandbox', '--disable-gpu', '--remote-debugging-port=' + port, '--user-data-dir=' + dir, '--hide-scrollbars', '--window-size=' + (opts.w || 412) + ',' + (opts.h || 860), 'about:blank'], { stdio: 'ignore' });
+  const proc = spawn('google-chrome', ['--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--remote-debugging-port=' + port, '--user-data-dir=' + dir, '--hide-scrollbars', '--window-size=' + (opts.w || 412) + ',' + (opts.h || 860), 'about:blank'], { stdio: 'ignore' });
   let targets;
-  for (let i = 0; i < 60; i++) { try { targets = await (await fetch('http://127.0.0.1:' + port + '/json')).json(); if (targets.find((t) => t.type === 'page')) break; } catch (e) { /* retry */ } await new Promise((r) => setTimeout(r, 250)); }
-  const page = targets.find((t) => t.type === 'page');
+  for (let i = 0; i < 120; i++) { try { targets = await (await fetch('http://127.0.0.1:' + port + '/json')).json(); if (targets.find((t) => t.type === 'page')) break; } catch (e) { /* retry */ } await new Promise((r) => setTimeout(r, 250)); }
+  const page = targets && targets.find((t) => t.type === 'page');
+  if (!page) { proc.kill('SIGKILL'); throw new Error('chrome not up after 30s (no page target on port ' + port + ')'); }
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((r) => (ws.onopen = r));
   let id = 0; const pend = new Map(); const logs = [];
